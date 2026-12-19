@@ -9,19 +9,20 @@ Open `index.html` in a browser, or serve the folder (`npx serve .`, or the VS Co
 - Everything is stored in `localStorage` under the key `workout-log-v1`. There is no backend.
 - localStorage is per origin. The original copy ran as a claude.ai artifact, so logs saved there do not appear when this file is opened from disk or another host. Export anything worth keeping first.
 - State shape:
-  `{programs: [{id, ts, name, who?, from?, ex: [{n, w, p, s: [{l, p, wt, rp}], d, note, prev?}]}], pid, me, who, v2, v3, v4}`
+  `{programs: [{id, ts, name, who?, from?, ex: [{n, w, p, s: [{l, p, wt, rp}], d, note, prev?}]}], pid, me, who, role, v2, v3, v4}`
   - `n` name, `w` warm-up text, `d` done flag, `note` free text, `prev` the coach's previous block (shown as "Previous").
   - Set: `l` label ("Set 1"), `p` prescribed text, `wt` weight logged, `rp` reps logged.
   - `p` on the exercise is the original prescribed text and is not kept in sync with edits.
   - Program `who` is the athlete (whose workout it is). `from` is who sent the link it came from.
   - `me` is this device's user name, from "You: … / Change" and the `#sMe` sheet. Export asks for it first if it's blank. Changing it renames `who` on your own programs too. `who` at the top level is the athlete filter (`""` means All). The `#people` filter row only appears when there are two or more distinct athletes.
+  - `role` is `"athlete"` (the default) or `"coach"`, set by the Athlete | Coach toggle; see Coach view below.
   - `pid` is the selected program. `week` is a leftover from an old version and is unused.
 - `v2`, `v3`, `v4` are one-time migration flags (comma-split sets, `a` -> `wt`/`rp`, removal of the old untouched seed programs). Keep them when adding new migrations.
 
 ## Key functions (all in the `<script>`)
 - `parse(text)`: the coach's message. Blocks are separated by lines of `⸻`. Inside a block, paragraphs are separated by blank lines: the last paragraph is the new values, earlier paragraphs are "Previous". Lines starting `WU:` or `Warm-up:` are warm-ups. A trailing `(comment)` on a set line goes into the exercise note as `Coach: ...`. `3..75` is fixed to `3.75`.
 - `buildSets(p)`: turns prescribed text into sets. Handles `x 2`, `Set 1-2:`, `NxM` as sets x reps (`2x8`, `1x4-5`), reps-first legacy `8x2`, comma reps (`x8,7`, `5,4,4`), and strips a trailing `!`.
-- `parseExport(text)` / `isExport(text)`: re-import of an exported workout the coach has edited. Text after the colon on each `Set n:` line becomes the prescribed value; `as prescribed` becomes blank.
+- `parseExport(text)` / `isExport(text)`: re-import of an exported workout. The header is `Name (n/m done)` (athlete export) or `Name (program)` (coach export). Text after the colon on each `Set n:` line becomes the prescribed value, and `as prescribed` becomes blank. A `Notes:` line goes into that exercise's `note`.
 - `exportText()`: builds the export. It starts with a header and an `Athlete:` line. Only done exercises are listed (name, `Warm-up:`, then `Set n: <weight>kg x<reps>`), then a `Not done:` line. `parseExport` reads `Athlete:` back into `who`.
 - `fillFrom(p)`: splits prescribed text into weight and reps for the `→` button on each set (handles `87.5 x 8 reps`, `Max 10`, `33.75kg + 2 bars x8`).
 - `did(s)`: formats a set's logged weight and reps for export.
@@ -29,6 +30,14 @@ Open `index.html` in a browser, or serve the folder (`npx serve .`, or the VS Co
 - Details row (`#ren`): edits the workout name and the athlete (`who`).
 - `addProgram(r)`: adds `{name, ex}` as a new program and selects it. Every import adds a new program; nothing is merged.
 - "New from this" (`#next`): copies the current program with logged sets moved into each exercise's `prev` (`Set 1: 90kg x8`), and clears logged values, done and notes, ready for the next round.
+
+## Coach view (`S.role === "coach"`, `coach()`)
+- Every card renders through the edit branch of `card()` without tapping Edit. There's no Done editing button, no logging inputs, no `→` and no Mark done.
+- Read-only: "✓ Done by athlete" (`x.d`), a "Did: …" line under each set (`did(s)`), and Previous. Notes stay editable.
+- The footer buttons read New workout / Send workout. The count line is "N exercises · D done by athlete".
+- The Add sheet shows an Athlete field (prefilled from the filter) and a Start blank button.
+- The coach is never assumed to be the athlete: `who` isn't filled with `me` in Coach view.
+- `exportText()` in Coach view lists every exercise with its prescriptions under a `Name (program)` header, so the athlete can paste the text if the link doesn't work.
 
 ## Share links (two-way: athlete <-> coach)
 Either person can export a workout and the other gets an exact copy, including logged values, done flags, notes and Previous.
