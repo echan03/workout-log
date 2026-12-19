@@ -45,7 +45,7 @@ Either person can export a workout and the other gets an exact copy, including l
 - The payload is `{v:1, name, ts, who?, from?, ex:[{n, w?, p?, prev?, note?, d?, s:[{p?, wt?, rp?}]}]}`. Empty fields are left out, and set labels are rebuilt on import. Bump `v` if the shape changes, and keep decoding old versions.
 - `encodeProgram` / `linkData` / `shareUrl` build the link. `decodeLink(str)` finds a link anywhere in a string and returns `cleanProgram(...)` (checked and normalised) or `null`. Decoded data is capped at `LINK_MAX` (1 MB): `pipeBytes` stops decompressing once past it, so a crafted link can't expand without limit and freeze the tab.
 - On load (and on `hashchange`), `checkHash()` opens the `#sImp` sheet to confirm, then clears the hash. Pasting a message that contains a link into Add program also imports it. This matters because chat apps open links in their own browser, which has separate localStorage.
-- The export message is `exportText()` + `Open in Workout Log:` + the link. No link is added when the page is served from `file:`.
+- In the export sheet, **Copy** copies only the program text (`exportText()`) and **Copy URL** copies only the link, which is also shown in the read-only `#urlOut` box. **Share** sends both (`fullMessage()`: text + `Open in Workout Log:` + link). No link is made when the page is served from `file:`.
 - Links only work when the app is hosted at a URL both people open (for example GitHub Pages).
 
 ## Constraints and conventions

@@ -97,9 +97,10 @@ select{width:auto}
 <div class="sheet" id="sExp"><div class="panel">
   <h2 style="margin:0 0 8px;font-size:18px">Share workout</h2>
   <textarea id="out" readonly></textarea>
+  <input type="text" id="urlOut" readonly aria-label="Workout URL" style="margin-top:8px" hidden>
   <p class="mut" id="linkMsg"></p>
   <p class="mut" id="expMsg"></p>
-  <div class="row"><button class="btn" id="copy">Copy</button><button class="btn alt" id="share" hidden>Share</button><button class="btn alt" id="copyLink" hidden>Copy link</button><button class="btn alt" id="expX">Close</button></div>
+  <div class="row"><button class="btn" id="copy">Copy</button><button class="btn alt" id="share" hidden>Share</button><button class="btn alt" id="copyLink" hidden>Copy URL</button><button class="btn alt" id="expX">Close</button></div>
 </div></div>
 
 <div class="sheet" id="sImp"><div class="panel">
@@ -484,8 +485,9 @@ async function openExport(){
   const p=cur();
   if(p&&!p.who&&!coach()){p.who=S.me||"";save();render()}
   expLink=p&&hosted()?await shareUrl(p):"";
-  $("#out").value=fullMessage();$("#expMsg").textContent="";
-  $("#linkMsg").textContent=!p?"":expLink?"The link at the end brings the whole workout across, logged values and notes included. The other person opens it, or pastes it into Add program.":"No link was added: links only work once this app is hosted at a web address you both open. The text summary still works.";
+  $("#out").value=exportText();$("#expMsg").textContent="";
+  $("#urlOut").value=expLink;$("#urlOut").hidden=!expLink;
+  $("#linkMsg").textContent=!p?"":expLink?"Copy copies the program text. Copy URL copies the link, which brings the whole workout across, logged values and notes included. The other person opens it, or pastes it into Add program.":"No link was added: links only work once this app is hosted at a web address you both open. The text summary still works.";
   $("#share").hidden=!navigator.share;
   $("#copyLink").hidden=!expLink;
   $("#sExp").classList.add("open");
@@ -517,12 +519,12 @@ async function copyText(txt){
   ta.remove();return ok;
 }
 $("#copy").addEventListener("click",async()=>{
-  const ok=await copyText(fullMessage());
-  $("#expMsg").textContent=ok?"Copied. Paste it into your chat.":"Could not copy automatically. Touch and hold the text above to copy it.";
+  const ok=await copyText(exportText());
+  $("#expMsg").textContent=ok?"Program copied. Paste it into your chat.":"Could not copy automatically. Touch and hold the text above to copy it.";
 });
 $("#copyLink").addEventListener("click",async()=>{
   const ok=await copyText(expLink);
-  $("#expMsg").textContent=ok?"Link copied. Paste it into your chat.":"Could not copy automatically. Touch and hold the link at the end of the text above to copy it.";
+  $("#expMsg").textContent=ok?"URL copied. Paste it into your chat.":"Could not copy automatically. Touch and hold the URL above to copy it.";
 });
 $("#share").addEventListener("click",async()=>{
   const txt=fullMessage();
