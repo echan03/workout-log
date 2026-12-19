@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Workout Log</title>
+<meta name="claude:search" content="A phone-friendly workout tracker. It lists each exercise from a coach's weekly program with warm-up and prescribed sets, lets you type what you actually lifted and tick it done, and exports the finished workout as text to send back to the coach. Similar to a gym logbook or lifting tracker.">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#14181f;--mut:#667085;--ac:#1f6feb;--acx:#fff;--ok:#1a7f4b;--okbg:#e6f4ea;--bd:#dfe3e9;--in:#f8f9fb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1217;--card:#171c23;--tx:#e8ebf0;--mut:#9aa3b2;--ac:#4c8dff;--acx:#06101f;--ok:#4cc38a;--okbg:#14291f;--bd:#2a313b;--in:#10151b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1217;--card:#171c23;--tx:#e8ebf0;--mut:#9aa3b2;--ac:#4c8dff;--acx:#06101f;--ok:#4cc38a;--okbg:#14291f;--bd:#2a313b;--in:#10151b}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:96px}
+.wrap{max-width:560px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:6px 0 10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,textarea,input[type=text],input[type=number]{width:100%;font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--bd);border-radius:10px;padding:10px}
+select{width:auto}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px}
+.chip{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:8px 14px;font:inherit}
+.chip.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+.bar{height:8px;border-radius:6px;background:var(--bd);overflow:hidden;margin:4px 0 12px}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px}
+.card.done{background:var(--okbg);border-color:var(--ok)}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.name{font-weight:600}
+.lbl{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-top:8px}
+.txt{white-space:pre-line}
+.set{display:grid;grid-template-columns:1fr 34px 86px 64px;gap:6px;align-items:center;margin-top:6px}
+.cp{align-self:stretch;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;padding:0}
+.set input{padding:9px}
+.sl{font-size:15px}
+.sl b{display:block;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.col{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.sm{padding:8px 12px;font-size:14px}
+.stack{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px;margin-top:8px}
+.stack>.btn{flex:1 1 0;width:auto;padding:12px 6px;font-size:14px}
+.stack>#renRow{order:2;flex:0 0 100%}
+.eset{display:grid;grid-template-columns:48px 1fr auto;gap:8px;align-items:center;margin-top:6px}
+.eset b{font-size:12px;text-transform:uppercase}
+.tick{flex:none;min-width:84px;border:2px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;padding:10px 12px;font:inherit;font-weight:600}
+.done .tick{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn{border:0;background:var(--ac);color:var(--acx);border-radius:12px;padding:12px 16px;font:inherit;font-weight:600}
+.btn.alt{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.btn.bad{color:#c0362c}
+.foot{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--bd);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+.foot .in{max-width:560px;margin:0 auto;display:flex;gap:8px}
+.foot .btn{flex:1}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.open{display:flex}
+.panel{background:var(--bg);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px))}
+.panel textarea{min-height:220px;font-size:16px}
+.mut{color:var(--mut);font-size:14px}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Workout Log</h1>
+  <div class="row"><span class="mut" id="cnt"></span></div>
+  <div class="chips" id="chips"></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div id="list"></div>
+  <div class="stack">
+    <button class="btn alt" id="addEx">+ Add exercise</button>
+    <button class="btn alt" id="next">New from this</button>
+    <button class="btn alt" id="ren">Rename</button>
+    <div class="row" id="renRow" style="display:none"><input type="text" id="renIn" aria-label="Workout name" style="flex:1;width:auto"><button class="btn" id="renOk">Save</button></div>
+    <button class="btn alt bad" id="del">Delete</button>
+  </div>
+  <p class="mut">Everything is saved in this browser on your phone. Clearing your browser data erases it, so export a workout after each session.</p>
+</div>
+<div class="foot"><div class="in"><button class="btn alt" id="add">Add program</button><button class="btn" id="exp">Export workout</button></div></div>
+
+<div class="sheet" id="sAdd"><div class="panel">
+  <h2 style="margin:0 0 8px;font-size:18px">Add a program</h2>
+  <p class="mut">Paste a workout link, a coach’s message, or an exported workout that has been edited. A link brings everything across exactly (prescribed sets, logged values, notes). If a link opened in your chat app’s own browser, paste it here instead.</p>
+  <div class="row" style="margin-bottom:8px"><label for="nnm" class="mut">Name</label><input type="text" id="nnm" placeholder="Full Body #1" style="flex:1;width:auto"></div>
+  <textarea id="paste" placeholder="FULL BODY #1:&#10;⸻&#10;Exercise name&#10;WU: 20kg x8&#10;40kg x8 x 2"></textarea>
+  <p class="mut" id="addMsg"></p>
+  <div class="row"><button class="btn" id="addGo">Add</button><button class="btn alt" id="addX">Cancel</button></div>
+</div></div>
+
+<div class="sheet" id="sExp"><div class="panel">
+  <h2 style="margin:0 0 8px;font-size:18px">Share workout</h2>
+  <textarea id="out" readonly></textarea>
+  <p class="mut" id="linkMsg"></p>
+  <p class="mut" id="expMsg"></p>
+  <div class="row"><button class="btn" id="copy">Copy</button><button class="btn alt" id="share" hidden>Share</button><button class="btn alt" id="copyLink" hidden>Copy link</button><button class="btn alt" id="expX">Close</button></div>
+</div></div>
+
+<div class="sheet" id="sImp"><div class="panel">
+  <h2 style="margin:0 0 8px;font-size:18px">Workout from a link</h2>
+  <p class="mut" id="impMsg"></p>
+  <div class="row"><button class="btn" id="impOk">Add</button><button class="btn alt" id="impX">Ignore</button></div>
+</div></div>
+
+<div class="sheet" id="sDel"><div class="panel">
+  <h2 style="margin:0 0 8px;font-size:18px">Delete this program?</h2>
+  <p class="mut" id="delMsg"></p>
+  <div class="row"><button class="btn alt bad" id="delOk">Delete</button><button class="btn" id="delX">Cancel</button></div>
+</div></div>
+
+<script>
+const KEY="workout-log-v1";
+function buildSets(p){
+  const out=[];let n=0;
+  (p||"").split("\n").map(s=>s.trim()).filter(Boolean).forEach(line=>{
+    let count=1,body=line,m=body.match(/^set\s*(\d+)\s*-\s*(\d+)\s*:\s*(.*)$/i);
+    if(m){count=Math.max(1,(+m[2])-(+m[1])+1);body=m[3]}
+    else{m=body.match(/^set\s*\d+\s*:\s*(.*)$/i);if(m)body=m[1]}
+    body=body.replace(/!+$/,"").trim();
+    const mc=body.match(/^(.*?x)\s*(\d+(?:\s*,\s*\d+)+)$/i);
+    if(mc){mc[2].split(",").forEach(r=>{n++;out.push({l:"Set "+n,p:mc[1]+r.trim(),a:""})});return}
+    if(/^\d+(?:\s*,\s*\d+)+$/.test(body)){body.split(",").forEach(r=>{n++;out.push({l:"Set "+n,p:r.trim()+" reps",a:""})});return}
+    const mn=body.match(/^(?:(.*?)\s+)?(\d+)x(\d+(?:\s*-\s*\d+)?)$/i);
+    if(mn){let a=+mn[2],b=mn[3];if(/^\d+$/.test(b)&&a>=5&&+b<=3){const t=a;a=+b;b=String(t)}
+      if(count===1)count=a;body=(mn[1]?mn[1]+" ":"")+"x"+b.replace(/\s+/g,"")}
+    const mx=mn?null:body.match(/^(.*?)\s*x\s*2$/i);
+    if(mx&&mx[1]){if(count===1)count=2;body=mx[1]}
+    for(let i=0;i<count;i++){n++;out.push({l:"Set "+n,p:body,a:""})}
+  });
+  return out.length?out:[{l:"Set 1",p:"",a:""}];
+}
+const mk=(n,w,p)=>({n,w,p,s:buildSets(p),d:false,note:""});
+let S=null;
+try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
+if(!S||!Array.isArray(S.programs)){
+  S={programs:[],week:1,pid:""};
+}
+S.programs.forEach(p=>p.ex.forEach(x=>{if(!x.s){x.s=buildSets(x.p);if(x.a)x.s[0].a=x.a;delete x.a}
+  else if(!S.v2&&x.s.length===1&&/\d,\d/.test(x.p||"")){const a=x.s[0].a;x.s=buildSets(x.p);if(a)x.s[0].a=a}}));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+if(!S.v3){S.programs.forEach(p=>p.ex.forEach(x=>x.s.forEach(s=>{if(s.a){const m=s.a.match(/^\s*([\d.]+)\s*(?:kg)?\s*x\s*(\d+)\s*$/i);if(m){s.wt=m[1];s.rp=m[2]}else{s.wt=s.a}}delete s.a})));S.v3=1}
+if(!S.v4){S.programs=S.programs.filter(p=>!(/^w1-[123]$/.test(p.id)&&p.ex.every(x=>!x.d&&x.s.every(s=>!(s.wt||"").trim()&&!(s.rp||"").trim()&&!(s.a||"").trim()))));S.v4=1}
+S.v2=1;save();
+const $=s=>document.querySelector(s);
+function h(t,a,...c){const e=document.createElement(t);for(const k in (a||{})){if(k==="class")e.className=a[k];else if(k.slice(0,2)==="on")e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k]);}c.flat().forEach(x=>e.append(x));return e}
+const cur=()=>S.programs.find(p=>p.id===S.pid);
+
+function render(){
+  $("#renRow").style.display="none";
+  const ws=S.programs;
+  if(!ws.length){$("#list").replaceChildren(h("div",{class:"empty"},"Nothing here yet. Tap Add program and paste a workout or link."));$("#chips").replaceChildren();$("#cnt").textContent="";$("#bar").style.width="0";return}
+  const inWeek=S.programs;
+  if(!inWeek.find(p=>p.id===S.pid))S.pid=inWeek[0].id;
+  $("#chips").replaceChildren(...inWeek.slice().reverse().map(p=>h("button",{class:"chip"+(p.id===S.pid?" on":""),onclick:()=>{S.pid=p.id;save();render()}},p.name+(p.ts?" \u00b7 "+new Date(p.ts).toLocaleDateString(undefined,{month:"short",day:"numeric"}):""))));
+  const p=cur();
+  $("#list").replaceChildren(...p.ex.map((x,i)=>card(x,i)));
+  progress();
+}
+function progress(){
+  const p=cur();if(!p)return;
+  const d=p.ex.filter(x=>x.d).length;
+  $("#cnt").textContent=d+" of "+p.ex.length+" done";
+  $("#bar").style.width=(p.ex.length?100*d/p.ex.length:0)+"%";
+}
+function fillFrom(p){
+  p=(p||"").trim();let w="",r="",m;
+  if((m=p.match(/^(?:max\s*)?(\d+(?:\s*-\s*\d+)?)\s*(?:reps?)?$/i))){r=m[1].replace(/\s+/g,"")}
+  else if((m=p.match(/^(.*?)\s*x\s*(\d+(?:\s*-\s*\d+)?)(?:\s*[a-z][a-z\s]*)?$/i))){w=m[1].trim();r=m[2].replace(/\s+/g,"")}
+  else if((m=p.match(/^([\d.]+\s*kg)\s+(\d+)(?:\s*[a-z][a-z\s]*)?$/i))){w=m[1];r=m[2]}
+  const k=w.match(/^([\d.]+)\s*kg$/i);if(k)w=k[1];
+  return{w,r};
+}
+function did(s){const w=(s.wt||"").trim(),r=(s.rp||"").trim();if(!w&&!r)return"";return(w?(/^[\d.]+$/.test(w)?w+"kg":w):"")+(r?(w?" ":"")+"x"+r:"")}
+const editing=new Set();
+function renumber(x){x.s.forEach((s,i)=>{s.l="Set "+(i+1)})}
+function card(x,i){
+  const c=h("div",{class:"card"+(x.d&&!editing.has(x)?" done":"")});
+  const redo=()=>{c.replaceWith(card(x));progress()};
+  const addSet=h("button",{class:"btn alt sm",onclick:()=>{x.s.push({l:"Set "+(x.s.length+1),p:"",a:""});save();redo()}},"+ Add set");
+  if(editing.has(x)){
+    c.append(h("div",{class:"lbl"},"Exercise name"),h("input",{type:"text",value:x.n,oninput:e=>{x.n=e.target.value;save()}}));
+    c.append(h("div",{class:"lbl"},"Warm-up"),h("input",{type:"text",value:x.w||"",placeholder:"e.g. 20kg x8",oninput:e=>{x.w=e.target.value;save()}}));
+    c.append(h("div",{class:"lbl"},"Sets (prescribed)"));
+    x.s.forEach((s,j)=>{
+      c.append(h("div",{class:"eset"},h("b",{class:"mut"},s.l),
+        h("input",{type:"text",value:s.p,placeholder:"e.g. 37.5kg x8",oninput:e=>{s.p=e.target.value;save()}}),
+        h("button",{class:"btn alt bad sm",onclick:()=>{x.s.splice(j,1);renumber(x);save();redo()}},"✕")));
+    });
+    let arm=false,tm=null;
+    const db=h("button",{class:"btn alt bad sm"},"Delete exercise");
+    db.addEventListener("click",()=>{
+      if(arm){const p=cur();p.ex=p.ex.filter(y=>y!==x);editing.delete(x);save();render();return}
+      arm=true;db.textContent="Tap again to delete";
+      tm=setTimeout(()=>{arm=false;db.textContent="Delete exercise"},3000);
+    });
+    c.append(h("div",{class:"row",style:"margin-top:10px"},addSet,db,h("button",{class:"btn sm",onclick:()=>{editing.delete(x);save();redo()}},"Done editing")));
+    return c;
+  }
+  const t=h("button",{class:"tick",onclick:()=>{x.d=!x.d;c.classList.toggle("done",x.d);t.textContent=x.d?"Done ✓":"Mark done";save();progress()}},x.d?"Done ✓":"Mark done");
+  const eb=h("button",{class:"btn alt sm",onclick:()=>{editing.add(x);redo()}},"Edit");
+  c.append(h("div",{class:"top"},h("div",{class:"name"},x.n),h("div",{class:"col"},t,eb)));
+  if(x.w)c.append(h("div",{class:"lbl"},"Warm-up"),h("div",{class:"txt"},x.w));
+  if(x.prev)c.append(h("div",{class:"lbl"},"Previous"),h("div",{class:"txt mut"},x.prev));
+  c.append(h("div",{class:"lbl"},"Sets (prescribed / done)"));
+  const box=h("div");
+  const row=s=>{
+    const wi=h("input",{type:"text",value:s.wt||"",placeholder:"kg","aria-label":s.l+" weight",oninput:e=>{s.wt=e.target.value;save()}});
+    const ri=h("input",{type:"text",inputmode:"numeric",value:s.rp||"",placeholder:"reps","aria-label":s.l+" reps",oninput:e=>{s.rp=e.target.value;save()}});
+    const cp=h("button",{class:"cp","aria-label":"Fill "+s.l+" with the prescribed values",onclick:()=>{const f=fillFrom(s.p);if(f.w){s.wt=f.w;wi.value=f.w}if(f.r){s.rp=f.r;ri.value=f.r}save()}},"\u2192");
+    box.append(h("div",{class:"set"},h("div",{class:"sl"},h("b",{},s.l),s.p||"-"),cp,wi,ri));
+  };
+  x.s.forEach(row);
+  const add2=h("button",{class:"btn alt sm",style:"margin-top:8px",onclick:()=>{const s={l:"Set "+(x.s.length+1),p:"",a:""};x.s.push(s);row(s);save()}},"+ Add set");
+  c.append(box,add2);
+  c.append(h("input",{type:"text",value:x.note,placeholder:"Notes",style:"margin-top:6px",oninput:e=>{x.note=e.target.value;save()}}));
+  return c;
+}
+$("#ren").addEventListener("click",()=>{const p=cur();if(!p)return;$("#renIn").value=p.name;$("#renRow").style.display="flex";$("#renIn").focus()});
+const doRen=()=>{const p=cur(),v=$("#renIn").value.trim();if(p&&v){p.name=v;save();render()}$("#renRow").style.display="none"};
+$("#renOk").addEventListener("click",doRen);
+$("#renIn").addEventListener("keydown",e=>{if(e.key==="Enter")doRen()});
+$("#addEx").addEventListener("click",()=>{
+  let p=cur();
+  if(!p){p={id:"p"+Date.now(),ts:Date.now(),name:"Workout",ex:[]};S.programs.push(p);S.pid=p.id}
+  const x=mk("New exercise","","");
+  p.ex.push(x);editing.add(x);save();render();
+  const cs=document.querySelectorAll(".card");if(cs.length)cs[cs.length-1].scrollIntoView({block:"center"});
+});
+$("#next").addEventListener("click",()=>{
+  const p=cur();if(!p)return;
+  const ex=p.ex.map(x=>{
+    const log=x.s.map(s=>{const d=did(s);return d?s.l+": "+d:""}).filter(Boolean);
+    const y={n:x.n,w:x.w||"",p:x.p||"",s:x.s.map(s=>({l:s.l,p:s.p||"",wt:"",rp:""})),d:false,note:""};
+    if(log.length)y.prev=log.join("\n");else if(x.prev)y.prev=x.prev;
+    return y;
+  });
+  addProgram({name:p.name+" (next)",ex});
+  window.scrollTo(0,0);
+});
+
+$("#del").addEventListener("click",()=>{const p=cur();if(!p)return;$("#delMsg").textContent="\u201c"+p.name+"\u201d and everything you logged in it will be removed. This can\u2019t be undone.";$("#sDel").classList.add("open")});
+$("#delX").addEventListener("click",()=>$("#sDel").classList.remove("open"));
+$("#delOk").addEventListener("click",()=>{S.programs=S.programs.filter(p=>p.id!==S.pid);$("#sDel").classList.remove("open");save();render()});
+
+function parse(text){
+  const blocks=text.split(/⸻+/).map(b=>b.trim()).filter(Boolean);
+  const WU=/^(wu|warm[- ]?up)\s*:\s*/i,fix=s=>s.replace(/(\d)\.\.(\d)/g,"$1.$2");
+  let name="";const ex=[];
+  blocks.forEach(b=>{
+    const raw=b.split("\n").map(s=>s.trim());
+    while(raw.length&&!raw[0])raw.shift();
+    const m=raw[0]&&raw[0].match(/^(full body\s*#?\s*\d+)\s*:?\s*$/i);
+    if(m){name=m[1].replace(/full body\s*#?\s*/i,"Full Body #");raw.shift()}
+    while(raw.length&&!raw[0])raw.shift();
+    if(!raw.length)return;
+    const n=raw.shift();
+    const paras=[[]];
+    raw.forEach(l=>{if(l)paras[paras.length-1].push(l);else if(paras[paras.length-1].length)paras.push([])});
+    if(!paras[paras.length-1].length)paras.pop();
+    const cur=paras.length?paras[paras.length-1]:[],prev=paras.slice(0,-1);
+    const w=[],p=[],notes=[];
+    cur.forEach(l=>{
+      if(WU.test(l)){w.push(fix(l.replace(WU,"")));return}
+      const c=l.match(/^(.*?\S)\s*\(([^)]*)\)\s*$/);
+      if(c){notes.push(c[2]);l=c[1]}
+      p.push(l);
+    });
+    const pw=[],pl=[];
+    prev.forEach(pp=>pp.forEach(l=>{WU.test(l)?pw.push(fix(l.replace(WU,""))):pl.push(l)}));
+    const x=mk(n,(w.length?w:pw).join("\n"),p.join("\n"));
+    if(pl.length)x.prev=pl.join("\n");
+    if(notes.length)x.note="Coach: "+notes.join("; ");
+    ex.push(x);
+  });
+  return{name,ex};
+}
+function isExport(t){return /\(\d+\/\d+\s+done\)/i.test(t)||/^[ \t]+set\s*\d+\s*(?:\(|:)/im.test(t)}
+function parseExport(t){
+  const lines=t.split("\n").filter(s=>s.trim());
+  let name="",cur=null;const ex=[];
+  lines.forEach(raw=>{
+    const l=raw.trim();let m;
+    if(!cur&&!ex.length&&(m=l.match(/^(.+?)\s*(?:-\s+week\s+\d+\s*)?\(\d+\/\d+\s+done\)/i))){name=m[1].trim();return}
+    if(/^not done:/i.test(l))return;
+    if(cur&&(m=l.match(/^warm-?up\s*:\s*(.*)$/i))){cur.w=m[1].split(" | ").join("\n");return}
+    if(cur&&(m=l.match(/^set\s*\d+\s*(?:\((.*)\))?\s*:\s*(.*)$/i))){
+      const p=m[1]!==undefined?m[1]:(/^as prescribed$/i.test(m[2])?"":m[2]);
+      if(!/^extra$/i.test(p.trim()))cur.s.push({l:"Set "+(cur.s.length+1),p:p.trim(),a:""});return}
+    cur={n:l,w:"",p:"",s:[],d:false,note:""};ex.push(cur);
+  });
+  ex.forEach(x=>{x.p=x.s.map(s=>s.p).join("\n");if(!x.s.length)x.s=buildSets("")});
+  return{name,ex};
+}
+$("#add").addEventListener("click",()=>{
+  $("#nnm").value="";$("#paste").value="";$("#addMsg").textContent="";
+  $("#sAdd").classList.add("open");
+});
+$("#addX").addEventListener("click",()=>$("#sAdd").classList.remove("open"));
+function addProgram(r){
+  const id="p"+Date.now();
+  S.programs.push({id,ts:Date.now(),name:r.name||"Workout",ex:r.ex});
+  S.pid=id;save();render();
+}
+$("#addGo").addEventListener("click",async()=>{
+  const txt=$("#paste").value;
+  let r=null;
+  if(LINK_RE.test(txt)){
+    r=await decodeLink(txt);
+    if(!r){$("#addMsg").textContent="That link couldn’t be read. It may have been cut off when it was copied. Ask for it to be sent again.";return}
+  }else r=isExport(txt)?parseExport(txt):parse(txt);
+  if(!r.ex.length){$("#addMsg").textContent="No exercises found. Paste the full message, with each exercise separated by a line of ⸻.";return}
+  addProgram({name:$("#nnm").value.trim()||r.name||"Workout",ex:r.ex});
+  $("#sAdd").classList.remove("open");
+});
+
+// ---- Share links: the whole program, compressed, in the URL hash (#w=...; #j= is uncompressed JSON) ----
+const LINK_RE=/#([wj])=([A-Za-z0-9_-]+)/;
+function b64u(u8){let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+function unb64u(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+async function pipeBytes(u8,stream){return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer())}
+function encodeProgram(p){
+  return{v:1,name:p.name,ts:p.ts,ex:p.ex.map(x=>{
+    const o={n:x.n,s:x.s.map(s=>{const r={};if(s.p)r.p=s.p;if(s.wt)r.wt=s.wt;if(s.rp)r.rp=s.rp;return r})};
+    if(x.w)o.w=x.w;if(x.p)o.p=x.p;if(x.prev)o.prev=x.prev;if(x.note)o.note=x.note;if(x.d)o.d=1;
+    return o;
+  })};
+}
+function cleanProgram(o){
+  if(!o||typeof o!=="object"||!Array.isArray(o.ex))return null;
+  const str=v=>typeof v==="string"?v:"";
+  const ex=o.ex.filter(x=>x&&typeof x.n==="string"&&Array.isArray(x.s)).map(x=>{
+    const y={n:x.n,w:str(x.w),p:str(x.p),s:x.s.filter(s=>s&&typeof s==="object").map((s,i)=>({l:"Set "+(i+1),p:str(s.p),wt:str(s.wt),rp:str(s.rp)})),d:!!x.d,note:str(x.note)};
+    if(str(x.prev))y.prev=x.prev;
+    if(!y.s.length)y.s=[{l:"Set 1",p:"",wt:"",rp:""}];
+    return y;
+  });
+  if(!ex.length)return null;
+  return{name:str(o.name).trim()||"Workout",ex};
+}
+async function linkData(p){
+  const j=new TextEncoder().encode(JSON.stringify(encodeProgram(p)));
+  if(typeof CompressionStream==="function"){try{return"w="+b64u(await pipeBytes(j,new CompressionStream("deflate")))}catch(e){}}
+  return"j="+b64u(j);
+}
+async function decodeLink(str){
+  const m=(str||"").match(LINK_RE);if(!m)return null;
+  try{
+    let u=unb64u(m[2]);
+    if(m[1]==="w")u=await pipeBytes(u,new DecompressionStream("deflate"));
+    return cleanProgram(JSON.parse(new TextDecoder().decode(u)));
+  }catch(e){return null}
+}
+const hosted=()=>/^https?:$/.test(location.protocol);
+async function shareUrl(p){return location.origin+location.pathname+"#"+await linkData(p)}
+let pendingImport=null;
+async function checkHash(){
+  if(!LINK_RE.test(location.hash))return;
+  const r=await decodeLink(location.hash);
+  history.replaceState(null,"",location.pathname+location.search);
+  pendingImport=r;
+  if(r){const d=r.ex.filter(x=>x.d).length;$("#impMsg").textContent="Add \u201c"+r.name+"\u201d ("+r.ex.length+" exercise"+(r.ex.length===1?"":"s")+", "+d+" done) to your list?";$("#impOk").hidden=false}
+  else{$("#impMsg").textContent="This link couldn\u2019t be read. It may have been cut off when it was copied. Ask for it to be sent again.";$("#impOk").hidden=true}
+  $("#sImp").classList.add("open");
+}
+$("#impOk").addEventListener("click",()=>{if(pendingImport)addProgram(pendingImport);pendingImport=null;$("#sImp").classList.remove("open")});
+$("#impX").addEventListener("click",()=>{pendingImport=null;$("#sImp").classList.remove("open")});
+window.addEventListener("hashchange",checkHash);
+
+function exportText(){
+  const p=cur();if(!p)return"";
+  const done=p.ex.filter(x=>x.d);
+  let t=p.name+" ("+done.length+"/"+p.ex.length+" done)\n";
+  done.forEach(x=>{
+    t+="\n"+x.n;
+    if(x.w)t+="\n  Warm-up: "+x.w.split("\n").join(" | ");
+    x.s.forEach(s=>{const d=did(s);if(!s.p&&!d)return;t+="\n  "+s.l+": "+(d||"as prescribed")});
+    if(x.note.trim())t+="\n  Notes: "+x.note.trim();
+    t+="\n";
+  });
+  const skipped=p.ex.filter(x=>!x.d).map(x=>x.n);
+  if(skipped.length)t+="\nNot done: "+skipped.join(", ")+"\n";
+  return t;
+}
+let expLink="";
+const fullMessage=()=>exportText()+(expLink?"\nOpen in Workout Log:\n"+expLink:"");
+$("#exp").addEventListener("click",async()=>{
+  const p=cur();
+  expLink=p&&hosted()?await shareUrl(p):"";
+  $("#out").value=fullMessage();$("#expMsg").textContent="";
+  $("#linkMsg").textContent=!p?"":expLink?"The link at the end brings the whole workout across, logged values and notes included. The other person opens it, or pastes it into Add program.":"No link was added: links only work once this app is hosted at a web address you both open. The text summary still works.";
+  $("#share").hidden=!navigator.share;
+  $("#copyLink").hidden=!expLink;
+  $("#sExp").classList.add("open");
+});
+$("#expX").addEventListener("click",()=>$("#sExp").classList.remove("open"));
+async function copyText(txt){
+  try{await navigator.clipboard.writeText(txt);return true}catch(e){}
+  const ta=h("textarea",{readonly:"",style:"position:fixed;top:0;left:0;opacity:0;font-size:16px"});ta.value=txt;document.body.append(ta);
+  let ok=false;try{ta.focus();ta.select();ok=document.execCommand("copy")}catch(e){}
+  ta.remove();return ok;
+}
+$("#copy").addEventListener("click",async()=>{
+  const ok=await copyText(fullMessage());
+  $("#expMsg").textContent=ok?"Copied. Paste it into your chat.":"Could not copy automatically. Touch and hold the text above to copy it.";
+});
+$("#copyLink").addEventListener("click",async()=>{
+  const ok=await copyText(expLink);
+  $("#expMsg").textContent=ok?"Link copied. Paste it into your chat.":"Could not copy automatically. Touch and hold the link at the end of the text above to copy it.";
+});
+$("#share").addEventListener("click",async()=>{
+  const txt=fullMessage();
+  try{await navigator.share({text:txt});return}catch(e){if(e&&e.name==="AbortError")return}
+  const ok=await copyText(txt);
+  $("#expMsg").textContent=ok?"Sharing isn’t available in this view, so the text was copied instead. Paste it into your chat.":"Sharing isn’t available in this view. Touch and hold the text above to copy it.";
+});
+render();
+checkHash();
+</script>
+</body>
+</html>
