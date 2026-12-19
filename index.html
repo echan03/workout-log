@@ -353,7 +353,18 @@ $("#addGo").addEventListener("click",async()=>{
 const LINK_RE=/#([wj])=([A-Za-z0-9_-]+)/;
 function b64u(u8){let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 function unb64u(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-async function pipeBytes(u8,stream){return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer())}
+// Real workouts are a few KB; anything over this is refused so a crafted link can't expand to gigabytes and freeze the tab.
+const LINK_MAX=1<<20;
+async function pipeBytes(u8,stream,max=Infinity){
+  const rd=new Blob([u8]).stream().pipeThrough(stream).getReader(),parts=[];let n=0;
+  for(;;){
+    const{done,value}=await rd.read();if(done)break;
+    n+=value.length;if(n>max){rd.cancel().catch(()=>{});throw new Error("too large")}
+    parts.push(value);
+  }
+  const out=new Uint8Array(n);let o=0;for(const p of parts){out.set(p,o);o+=p.length}
+  return out;
+}
 function encodeProgram(p){
   const o0={v:1,name:p.name,ts:p.ts};if(p.who)o0.who=p.who;if(S.me)o0.from=S.me;
   return{...o0,ex:p.ex.map(x=>{
@@ -381,10 +392,10 @@ async function linkData(p){
   return"j="+b64u(j);
 }
 async function decodeLink(str){
-  const m=(str||"").match(LINK_RE);if(!m)return null;
+  const m=(str||"").match(LINK_RE);if(!m||m[2].length>LINK_MAX*4/3)return null;
   try{
     let u=unb64u(m[2]);
-    if(m[1]==="w")u=await pipeBytes(u,new DecompressionStream("deflate"));
+    if(m[1]==="w")u=await pipeBytes(u,new DecompressionStream("deflate"),LINK_MAX);
     return cleanProgram(JSON.parse(new TextDecoder().decode(u)));
   }catch(e){return null}
 }

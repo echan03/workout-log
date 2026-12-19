@@ -34,7 +34,7 @@ Open `index.html` in a browser, or serve the folder (`npx serve .`, or the VS Co
 Either person can export a workout and the other gets an exact copy, including logged values, done flags, notes and Previous.
 - The link is `<app url>#w=<base64url(deflate(JSON))>`. If `CompressionStream` is missing, it is `#j=<base64url(JSON)>`. It is in the hash, so it never reaches a server.
 - The payload is `{v:1, name, ts, who?, from?, ex:[{n, w?, p?, prev?, note?, d?, s:[{p?, wt?, rp?}]}]}`. Empty fields are left out, and set labels are rebuilt on import. Bump `v` if the shape changes, and keep decoding old versions.
-- `encodeProgram` / `linkData` / `shareUrl` build the link. `decodeLink(str)` finds a link anywhere in a string and returns `cleanProgram(...)` (checked and normalised) or `null`.
+- `encodeProgram` / `linkData` / `shareUrl` build the link. `decodeLink(str)` finds a link anywhere in a string and returns `cleanProgram(...)` (checked and normalised) or `null`. Decoded data is capped at `LINK_MAX` (1 MB): `pipeBytes` stops decompressing once past it, so a crafted link can't expand without limit and freeze the tab.
 - On load (and on `hashchange`), `checkHash()` opens the `#sImp` sheet to confirm, then clears the hash. Pasting a message that contains a link into Add program also imports it. This matters because chat apps open links in their own browser, which has separate localStorage.
 - The export message is `exportText()` + `Open in Workout Log:` + the link. No link is added when the page is served from `file:`.
 - Links only work when the app is hosted at a URL both people open (for example GitHub Pages).
