@@ -38,7 +38,9 @@ select{width:auto}
 .stack{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px;margin-top:8px}
 .stack>.btn{flex:1 1 0;width:auto;padding:12px 6px;font-size:14px}
 .stack>#renRow{order:2;flex:0 0 100%}
-.eset{display:grid;grid-template-columns:48px 1fr auto;gap:8px;align-items:center;margin-top:6px}
+.eset{display:grid;grid-template-columns:44px 1fr 64px auto;gap:6px;align-items:center;margin-top:6px}
+.orig{font-size:13px;margin:2px 0 0 50px}
+.orig:empty{display:none}
 .eset b{font-size:12px;text-transform:uppercase}
 .tick{flex:none;min-width:84px;border:2px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;padding:10px 12px;font:inherit;font-weight:600}
 .done .tick{background:var(--ok);border-color:var(--ok);color:#fff}
@@ -59,15 +61,18 @@ select{width:auto}
 <body>
 <div class="wrap">
   <h1>Workout Log</h1>
+  <div class="row" style="margin-bottom:8px"><span class="mut" id="meTxt" style="flex:1"></span><button class="btn alt sm" id="meBtn">Change</button></div>
+  <div class="chips" id="people"></div>
   <div class="row"><span class="mut" id="cnt"></span></div>
+  <div class="mut" id="meta"></div>
   <div class="chips" id="chips"></div>
   <div class="bar"><i id="bar"></i></div>
   <div id="list"></div>
   <div class="stack">
     <button class="btn alt" id="addEx">+ Add exercise</button>
     <button class="btn alt" id="next">New from this</button>
-    <button class="btn alt" id="ren">Rename</button>
-    <div class="row" id="renRow" style="display:none"><input type="text" id="renIn" aria-label="Workout name" style="flex:1;width:auto"><button class="btn" id="renOk">Save</button></div>
+    <button class="btn alt" id="ren">Details</button>
+    <div class="row" id="renRow" style="display:none"><input type="text" id="renIn" aria-label="Workout name" placeholder="Workout name" style="flex:1 1 100%;width:auto"><input type="text" id="whoIn" aria-label="Athlete" placeholder="Athlete" style="flex:1;width:auto"><button class="btn" id="renOk">Save</button></div>
     <button class="btn alt bad" id="del">Delete</button>
   </div>
   <p class="mut">Everything is saved in this browser on your phone. Clearing your browser data erases it, so export a workout after each session.</p>
@@ -95,6 +100,14 @@ select{width:auto}
   <h2 style="margin:0 0 8px;font-size:18px">Workout from a link</h2>
   <p class="mut" id="impMsg"></p>
   <div class="row"><button class="btn" id="impOk">Add</button><button class="btn alt" id="impX">Ignore</button></div>
+</div></div>
+
+<div class="sheet" id="sMe"><div class="panel">
+  <h2 style="margin:0 0 8px;font-size:18px">Your name</h2>
+  <p class="mut" id="meMsg"></p>
+  <input type="text" id="meIn" aria-label="Your name" placeholder="e.g. Ed" autocomplete="name">
+  <p class="mut" id="meErr"></p>
+  <div class="row"><button class="btn" id="meOk">Save</button><button class="btn alt" id="meX">Cancel</button></div>
 </div></div>
 
 <div class="sheet" id="sDel"><div class="panel">
@@ -140,14 +153,25 @@ const $=s=>document.querySelector(s);
 function h(t,a,...c){const e=document.createElement(t);for(const k in (a||{})){if(k==="class")e.className=a[k];else if(k.slice(0,2)==="on")e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k]);}c.flat().forEach(x=>e.append(x));return e}
 const cur=()=>S.programs.find(p=>p.id===S.pid);
 
+function renderMe(){
+  $("#meTxt").textContent=S.me?"You: "+S.me:"Add your name so the other person knows whose workout it is.";
+  $("#meBtn").textContent=S.me?"Change":"Set name";
+}
 function render(){
   $("#renRow").style.display="none";
-  const ws=S.programs;
-  if(!ws.length){$("#list").replaceChildren(h("div",{class:"empty"},"Nothing here yet. Tap Add program and paste a workout or link."));$("#chips").replaceChildren();$("#cnt").textContent="";$("#bar").style.width="0";return}
-  const inWeek=S.programs;
-  if(!inWeek.find(p=>p.id===S.pid))S.pid=inWeek[0].id;
-  $("#chips").replaceChildren(...inWeek.slice().reverse().map(p=>h("button",{class:"chip"+(p.id===S.pid?" on":""),onclick:()=>{S.pid=p.id;save();render()}},p.name+(p.ts?" \u00b7 "+new Date(p.ts).toLocaleDateString(undefined,{month:"short",day:"numeric"}):""))));
+  renderMe();
+  const names=[...new Set(S.programs.map(p=>p.who||"").filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  if(names.length<2||!names.includes(S.who))S.who="";
+  $("#people").replaceChildren(...(names.length<2?[]:["",...names].map(n=>h("button",{class:"chip"+(S.who===n?" on":""),onclick:()=>{S.who=n;save();render()}},n||"All"))));
+  const ws=S.who?S.programs.filter(p=>p.who===S.who):S.programs;
+  if(!ws.length){$("#list").replaceChildren(h("div",{class:"empty"},"Nothing here yet. Tap Add program and paste a workout or link."));$("#chips").replaceChildren();$("#cnt").textContent="";$("#meta").textContent="";$("#bar").style.width="0";return}
+  if(!ws.find(p=>p.id===S.pid))S.pid=ws[ws.length-1].id;
+  $("#chips").replaceChildren(...ws.slice().reverse().map(p=>h("button",{class:"chip"+(p.id===S.pid?" on":""),onclick:()=>{S.pid=p.id;save();render()}},(p.who&&p.who!==S.me&&!S.who?p.who+" \u00b7 ":"")+p.name+(p.ts?" \u00b7 "+new Date(p.ts).toLocaleDateString(undefined,{month:"short",day:"numeric"}):""))));
   const p=cur();
+  const meta=[];
+  if(p.who)meta.push(p.who===S.me?"Your workout":p.who+"\u2019s workout");
+  if(p.from&&p.from!==S.me)meta.push("sent by "+p.from);
+  $("#meta").textContent=meta.join(" \u00b7 ");
   $("#list").replaceChildren(...p.ex.map((x,i)=>card(x,i)));
   progress();
 }
@@ -165,6 +189,18 @@ function fillFrom(p){
   const k=w.match(/^([\d.]+)\s*kg$/i);if(k)w=k[1];
   return{w,r};
 }
+const cleanWR=s=>(s||"").toLowerCase().replace(/\s+/g,"").replace(/kg|reps?/g,"").replace(/^x/,"");
+function joinWR(w,r){w=(w||"").trim();r=(r||"").trim();if(!w&&!r)return"";if(!w)return r+" reps";return(/^[\d.]+$/.test(w)?w+"kg":w)+(r?" x"+r:"")}
+function splitWR(p){p=p||"";const f=fillFrom(p);return{w:f.w,r:f.r,ok:!p.trim()||cleanWR(joinWR(f.w,f.r))===cleanWR(p)}}
+// One kg | reps | remove row for edit mode. Text that doesn't split cleanly is kept until the row is typed in.
+function wrRow(lbl,text,set,del){
+  const sp=splitWR(text);
+  const note=h("div",{class:"mut orig"},sp.ok?"":"Was: "+text);
+  const upd=()=>{set(joinWR(wi.value,ri.value));note.textContent=""};
+  const wi=h("input",{type:"text",value:sp.w,placeholder:"kg","aria-label":lbl+" weight",oninput:upd});
+  const ri=h("input",{type:"text",value:sp.r,placeholder:"reps","aria-label":lbl+" reps",oninput:upd});
+  return[h("div",{class:"eset"},h("b",{class:"mut"},lbl),wi,ri,h("button",{class:"btn alt bad sm","aria-label":"Remove "+lbl,onclick:del},"\u2715")),note];
+}
 function did(s){const w=(s.wt||"").trim(),r=(s.rp||"").trim();if(!w&&!r)return"";return(w?(/^[\d.]+$/.test(w)?w+"kg":w):"")+(r?(w?" ":"")+"x"+r:"")}
 const editing=new Set();
 function renumber(x){x.s.forEach((s,i)=>{s.l="Set "+(i+1)})}
@@ -174,13 +210,14 @@ function card(x,i){
   const addSet=h("button",{class:"btn alt sm",onclick:()=>{x.s.push({l:"Set "+(x.s.length+1),p:"",a:""});save();redo()}},"+ Add set");
   if(editing.has(x)){
     c.append(h("div",{class:"lbl"},"Exercise name"),h("input",{type:"text",value:x.n,oninput:e=>{x.n=e.target.value;save()}}));
-    c.append(h("div",{class:"lbl"},"Warm-up"),h("input",{type:"text",value:x.w||"",placeholder:"e.g. 20kg x8",oninput:e=>{x.w=e.target.value;save()}}));
+    c.append(h("div",{class:"lbl"},"Warm-up"));
+    const wl=(x.w||"").split("\n").map(s=>s.trim()).filter(Boolean),wbox=h("div");
+    const syncW=()=>{x.w=wl.filter(Boolean).join("\n");save()};
+    const wuRow=j=>wbox.append(...wrRow("WU",wl[j],v=>{wl[j]=v;syncW()},()=>{wl.splice(j,1);syncW();redo()}));
+    wl.forEach((t,j)=>wuRow(j));
+    c.append(wbox,h("button",{class:"btn alt sm",style:"margin-top:6px",onclick:()=>{wl.push("");wuRow(wl.length-1)}},"+ Add warm-up"));
     c.append(h("div",{class:"lbl"},"Sets (prescribed)"));
-    x.s.forEach((s,j)=>{
-      c.append(h("div",{class:"eset"},h("b",{class:"mut"},s.l),
-        h("input",{type:"text",value:s.p,placeholder:"e.g. 37.5kg x8",oninput:e=>{s.p=e.target.value;save()}}),
-        h("button",{class:"btn alt bad sm",onclick:()=>{x.s.splice(j,1);renumber(x);save();redo()}},"✕")));
-    });
+    x.s.forEach((s,j)=>c.append(...wrRow(s.l,s.p,v=>{s.p=v;save()},()=>{x.s.splice(j,1);renumber(x);save();redo()})));
     let arm=false,tm=null;
     const db=h("button",{class:"btn alt bad sm"},"Delete exercise");
     db.addEventListener("click",()=>{
@@ -210,13 +247,13 @@ function card(x,i){
   c.append(h("input",{type:"text",value:x.note,placeholder:"Notes",style:"margin-top:6px",oninput:e=>{x.note=e.target.value;save()}}));
   return c;
 }
-$("#ren").addEventListener("click",()=>{const p=cur();if(!p)return;$("#renIn").value=p.name;$("#renRow").style.display="flex";$("#renIn").focus()});
-const doRen=()=>{const p=cur(),v=$("#renIn").value.trim();if(p&&v){p.name=v;save();render()}$("#renRow").style.display="none"};
+$("#ren").addEventListener("click",()=>{const p=cur();if(!p)return;$("#renIn").value=p.name;$("#whoIn").value=p.who||"";$("#renRow").style.display="flex";$("#renIn").focus()});
+const doRen=()=>{const p=cur(),v=$("#renIn").value.trim();if(p){if(v)p.name=v;p.who=$("#whoIn").value.trim().slice(0,60);save();render()}$("#renRow").style.display="none"};
 $("#renOk").addEventListener("click",doRen);
-$("#renIn").addEventListener("keydown",e=>{if(e.key==="Enter")doRen()});
+["#renIn","#whoIn"].forEach(q=>$(q).addEventListener("keydown",e=>{if(e.key==="Enter")doRen()}));
 $("#addEx").addEventListener("click",()=>{
   let p=cur();
-  if(!p){p={id:"p"+Date.now(),ts:Date.now(),name:"Workout",ex:[]};S.programs.push(p);S.pid=p.id}
+  if(!p){p={id:"p"+Date.now(),ts:Date.now(),name:"Workout",who:S.me||"",ex:[]};S.programs.push(p);S.pid=p.id}
   const x=mk("New exercise","","");
   p.ex.push(x);editing.add(x);save();render();
   const cs=document.querySelectorAll(".card");if(cs.length)cs[cs.length-1].scrollIntoView({block:"center"});
@@ -229,7 +266,7 @@ $("#next").addEventListener("click",()=>{
     if(log.length)y.prev=log.join("\n");else if(x.prev)y.prev=x.prev;
     return y;
   });
-  addProgram({name:p.name+" (next)",ex});
+  addProgram({name:p.name+" (next)",who:p.who||S.me||"",ex});
   window.scrollTo(0,0);
 });
 
@@ -272,9 +309,11 @@ function parse(text){
 function isExport(t){return /\(\d+\/\d+\s+done\)/i.test(t)||/^[ \t]+set\s*\d+\s*(?:\(|:)/im.test(t)}
 function parseExport(t){
   const lines=t.split("\n").filter(s=>s.trim());
-  let name="",cur=null;const ex=[];
+  let name="",who="",cur=null;const ex=[];
   lines.forEach(raw=>{
     const l=raw.trim();let m;
+    if(!cur&&(m=l.match(/^athlete\s*:\s*(.+)$/i))){who=m[1].trim().slice(0,60);return}
+    if(!cur&&/^from\s*:/i.test(l))return;
     if(!cur&&!ex.length&&(m=l.match(/^(.+?)\s*(?:-\s+week\s+\d+\s*)?\(\d+\/\d+\s+done\)/i))){name=m[1].trim();return}
     if(/^not done:/i.test(l))return;
     if(cur&&(m=l.match(/^warm-?up\s*:\s*(.*)$/i))){cur.w=m[1].split(" | ").join("\n");return}
@@ -284,7 +323,7 @@ function parseExport(t){
     cur={n:l,w:"",p:"",s:[],d:false,note:""};ex.push(cur);
   });
   ex.forEach(x=>{x.p=x.s.map(s=>s.p).join("\n");if(!x.s.length)x.s=buildSets("")});
-  return{name,ex};
+  return{name,who,ex};
 }
 $("#add").addEventListener("click",()=>{
   $("#nnm").value="";$("#paste").value="";$("#addMsg").textContent="";
@@ -292,8 +331,10 @@ $("#add").addEventListener("click",()=>{
 });
 $("#addX").addEventListener("click",()=>$("#sAdd").classList.remove("open"));
 function addProgram(r){
-  const id="p"+Date.now();
-  S.programs.push({id,ts:Date.now(),name:r.name||"Workout",ex:r.ex});
+  const id="p"+Date.now(),p={id,ts:Date.now(),name:r.name||"Workout",who:r.who||"",ex:r.ex};
+  if(r.from)p.from=r.from;
+  S.programs.push(p);
+  if(S.who&&S.who!==p.who)S.who="";
   S.pid=id;save();render();
 }
 $("#addGo").addEventListener("click",async()=>{
@@ -302,9 +343,9 @@ $("#addGo").addEventListener("click",async()=>{
   if(LINK_RE.test(txt)){
     r=await decodeLink(txt);
     if(!r){$("#addMsg").textContent="That link couldn’t be read. It may have been cut off when it was copied. Ask for it to be sent again.";return}
-  }else r=isExport(txt)?parseExport(txt):parse(txt);
+  }else{r=isExport(txt)?parseExport(txt):parse(txt);r.who=r.who||S.me||""}
   if(!r.ex.length){$("#addMsg").textContent="No exercises found. Paste the full message, with each exercise separated by a line of ⸻.";return}
-  addProgram({name:$("#nnm").value.trim()||r.name||"Workout",ex:r.ex});
+  addProgram({...r,name:$("#nnm").value.trim()||r.name||"Workout"});
   $("#sAdd").classList.remove("open");
 });
 
@@ -314,7 +355,8 @@ function b64u(u8){let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharC
 function unb64u(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
 async function pipeBytes(u8,stream){return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer())}
 function encodeProgram(p){
-  return{v:1,name:p.name,ts:p.ts,ex:p.ex.map(x=>{
+  const o0={v:1,name:p.name,ts:p.ts};if(p.who)o0.who=p.who;if(S.me)o0.from=S.me;
+  return{...o0,ex:p.ex.map(x=>{
     const o={n:x.n,s:x.s.map(s=>{const r={};if(s.p)r.p=s.p;if(s.wt)r.wt=s.wt;if(s.rp)r.rp=s.rp;return r})};
     if(x.w)o.w=x.w;if(x.p)o.p=x.p;if(x.prev)o.prev=x.prev;if(x.note)o.note=x.note;if(x.d)o.d=1;
     return o;
@@ -330,7 +372,8 @@ function cleanProgram(o){
     return y;
   });
   if(!ex.length)return null;
-  return{name:str(o.name).trim()||"Workout",ex};
+  const nm=v=>str(v).trim().slice(0,60),from=nm(o.from);
+  return{name:str(o.name).trim()||"Workout",who:nm(o.who)||from,from,ex};
 }
 async function linkData(p){
   const j=new TextEncoder().encode(JSON.stringify(encodeProgram(p)));
@@ -353,7 +396,11 @@ async function checkHash(){
   const r=await decodeLink(location.hash);
   history.replaceState(null,"",location.pathname+location.search);
   pendingImport=r;
-  if(r){const d=r.ex.filter(x=>x.d).length;$("#impMsg").textContent="Add \u201c"+r.name+"\u201d ("+r.ex.length+" exercise"+(r.ex.length===1?"":"s")+", "+d+" done) to your list?";$("#impOk").hidden=false}
+  if(r){
+    const d=r.ex.filter(x=>x.d).length,mine=r.who&&r.who===S.me;
+    const what=(r.who?(mine?"your ":r.who+"\u2019s "):"")+"\u201c"+r.name+"\u201d ("+r.ex.length+" exercise"+(r.ex.length===1?"":"s")+", "+d+" done)";
+    $("#impMsg").textContent=r.from&&r.from!==S.me?r.from+" sent "+what+". Add it to your list?":"Add "+what+" to your list?";
+    $("#impOk").hidden=false}
   else{$("#impMsg").textContent="This link couldn\u2019t be read. It may have been cut off when it was copied. Ask for it to be sent again.";$("#impOk").hidden=true}
   $("#sImp").classList.add("open");
 }
@@ -365,6 +412,7 @@ function exportText(){
   const p=cur();if(!p)return"";
   const done=p.ex.filter(x=>x.d);
   let t=p.name+" ("+done.length+"/"+p.ex.length+" done)\n";
+  if(p.who)t+="Athlete: "+p.who+"\n";
   done.forEach(x=>{
     t+="\n"+x.n;
     if(x.w)t+="\n  Warm-up: "+x.w.split("\n").join(" | ");
@@ -378,15 +426,36 @@ function exportText(){
 }
 let expLink="";
 const fullMessage=()=>exportText()+(expLink?"\nOpen in Workout Log:\n"+expLink:"");
-$("#exp").addEventListener("click",async()=>{
+$("#exp").addEventListener("click",()=>{if(!S.me)openMe(openExport);else openExport()});
+async function openExport(){
   const p=cur();
+  if(p&&!p.who){p.who=S.me||"";save();render()}
   expLink=p&&hosted()?await shareUrl(p):"";
   $("#out").value=fullMessage();$("#expMsg").textContent="";
   $("#linkMsg").textContent=!p?"":expLink?"The link at the end brings the whole workout across, logged values and notes included. The other person opens it, or pastes it into Add program.":"No link was added: links only work once this app is hosted at a web address you both open. The text summary still works.";
   $("#share").hidden=!navigator.share;
   $("#copyLink").hidden=!expLink;
   $("#sExp").classList.add("open");
-});
+}
+let meNext=null;
+function openMe(next){
+  meNext=next||null;
+  $("#meIn").value=S.me||"";$("#meErr").textContent="";
+  $("#meMsg").textContent=next?"Before you send this: what\u2019s your name? It goes with every workout you send, so the other person knows whose it is.":"Your name goes with every workout you send, so the other person knows whose it is.";
+  $("#sMe").classList.add("open");$("#meIn").focus();
+}
+function saveMe(){
+  const v=$("#meIn").value.trim().slice(0,60);
+  if(!v){$("#meErr").textContent="Enter a name first.";return}
+  const old=S.me;S.me=v;
+  S.programs.forEach(p=>{if(old&&p.who===old)p.who=v});
+  save();render();$("#sMe").classList.remove("open");
+  const f=meNext;meNext=null;if(f)f();
+}
+$("#meBtn").addEventListener("click",()=>openMe(null));
+$("#meOk").addEventListener("click",saveMe);
+$("#meIn").addEventListener("keydown",e=>{if(e.key==="Enter")saveMe()});
+$("#meX").addEventListener("click",()=>{meNext=null;$("#sMe").classList.remove("open")});
 $("#expX").addEventListener("click",()=>$("#sExp").classList.remove("open"));
 async function copyText(txt){
   try{await navigator.clipboard.writeText(txt);return true}catch(e){}
